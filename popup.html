@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Chat Monitor</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0d0f12;
+      --surface: #161a1f;
+      --border:  #252b33;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --green:   #22c55e;
+      --red:     #ef4444;
+      --amber:   #f59e0b;
+      --blue:    #3b82f6;
+      --purple:  #a855f7;
+      --cyan:    #06b6d4;
+      --mono:    'IBM Plex Mono', monospace;
+      --sans:    'IBM Plex Sans', sans-serif;
+    }
+
+    html { background: var(--bg); }
+    body {
+      width: 360px;
+      min-height: 480px;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .pulse-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background .3s;
+    }
+    .pulse-dot.active {
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(34,197,94,.25);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+      50%      { box-shadow: 0 0 0 6px rgba(34,197,94,.08); }
+    }
+    .header-title {
+      font-size: 13px; font-weight: 600;
+      letter-spacing: .04em; text-transform: uppercase;
+    }
+    .header-status {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex; gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .btn {
+      flex: 1; padding: 8px 0;
+      font-family: var(--sans); font-size: 12px; font-weight: 600;
+      letter-spacing: .03em;
+      border: 1px solid var(--border); border-radius: 6px;
+      cursor: pointer; transition: all .15s;
+      background: var(--surface); color: var(--text);
+    }
+    .btn:hover { border-color: var(--blue); color: var(--blue); }
+    .btn.primary { background: var(--green); border-color: var(--green); color: #000; }
+    .btn.primary:hover { background: #16a34a; border-color: #16a34a; }
+    .btn.danger  { border-color: var(--red); color: var(--red); }
+    .btn.danger:hover { background: rgba(239,68,68,.1); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* Action row */
+    .action-row {
+      display: flex; gap: 8px;
+      padding: 10px 16px 0;
+    }
+    .open-crm {
+      flex: 1;
+      padding: 8px 0;
+      font-family: var(--sans); font-size: 12px; font-weight: 500;
+      background: transparent;
+      border: 1px dashed var(--border); border-radius: 6px;
+      color: var(--muted); cursor: pointer;
+      transition: all .15s;
+    }
+    .open-crm:hover { border-color: var(--blue); color: var(--blue); }
+    .icon-btn {
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: var(--sans); font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border); border-radius: 6px;
+      color: var(--muted); cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .icon-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .icon-btn.muted-state { border-color: var(--amber); color: var(--amber); }
+    .icon-btn.muted-state:hover { background: rgba(245,158,11,.1); }
+    .icon-btn.copied { border-color: var(--green); color: var(--green); }
+
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
+      gap: 1px; background: var(--border);
+      margin: 10px 16px; border-radius: 8px; overflow: hidden;
+    }
+    .stat { background: var(--surface); padding: 10px 8px; text-align: center; }
+    .stat-value {
+      font-family: var(--mono); font-size: 18px; font-weight: 600;
+      color: var(--text); display: block;
+    }
+    .stat-label {
+      font-size: 10px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em;
+      margin-top: 2px; display: block;
+    }
+
+    /* ── Queue Tabs ── */
+    .tabs-row {
+      display: flex;
+      gap: 0;
+      margin: 10px 16px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 7px 4px;
+      font-family: var(--sans); font-size: 11px; font-weight: 600;
+      background: var(--surface);
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+      position: relative;
+      letter-spacing: .02em;
+    }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn:hover { color: var(--text); background: #1e242c; }
+    .tab-btn.active {
+      color: var(--text);
+      background: #1e242c;
+    }
+    /* coloured bottom bar per tab */
+    .tab-btn::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: transparent;
+      transition: background .15s;
+    }
+    .tab-btn.active::after               { background: var(--tab-color); }
+    .tab-btn[data-tab="all"].active::after    { --tab-color: var(--blue); }
+    .tab-btn[data-tab="poly"].active::after   { --tab-color: var(--purple); }
+    .tab-btn[data-tab="wapc"].active::after   { --tab-color: var(--green); }
+    .tab-btn[data-tab="waprint"].active::after { --tab-color: var(--amber); }
+    .tab-btn[data-tab="wain"].active::after   { --tab-color: var(--cyan); }
+
+    /* badge on tab */
+    .tab-count {
+      display: inline-block;
+      font-family: var(--mono); font-size: 9px;
+      background: var(--border);
+      border-radius: 10px;
+      padding: 1px 5px;
+      margin-left: 4px;
+      color: var(--muted);
+      vertical-align: middle;
+    }
+    .tab-btn.active .tab-count { color: var(--text); }
+
+    /* Chat list */
+    .section-label {
+      font-size: 10px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .08em;
+      padding: 0 16px; margin-bottom: 6px;
+      margin-top: 10px;
+    }
+    .chat-list {
+      flex: 1; overflow-y: auto;
+      padding: 0 16px 12px;
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: 220px;
+    }
+    .chat-list::-webkit-scrollbar { width: 4px; }
+    .chat-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .chat-item {
+      display: flex; align-items: flex-start;
+      gap: 10px; padding: 9px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border); border-radius: 7px;
+      transition: border-color .15s;
+    }
+    .chat-item:hover { border-color: var(--blue); }
+    .chat-item.removed { opacity: .5; border-style: dashed; }
+    .chat-item.removed:hover { border-color: var(--muted); }
+
+    .chat-item .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green); margin-top: 4px; flex-shrink: 0;
+    }
+    .chat-item .dot.old    { background: var(--muted); }
+    .chat-item .dot.fading { background: var(--amber); }
+
+    /* dot colour per queue tab */
+    .chat-item[data-tab="poly"] .dot   { background: var(--purple); }
+    .chat-item[data-tab="wapc"] .dot   { background: var(--green); }
+    .chat-item[data-tab="waprint"] .dot { background: var(--amber); }
+    .chat-item[data-tab="wain"] .dot   { background: var(--cyan); }
+
+    .chat-body { flex: 1; min-width: 0; }
+    .chat-subject {
+      font-size: 12px; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .chat-subject.removed-text { text-decoration: line-through; color: var(--muted); }
+    .chat-meta {
+      font-family: var(--mono); font-size: 10px;
+      color: var(--muted); margin-top: 2px;
+    }
+
+    .badge-open, .badge-closed, .badge-tab {
+      font-family: var(--mono); font-size: 9px; font-weight: 600;
+      padding: 2px 5px; border-radius: 4px;
+      flex-shrink: 0; margin-top: 2px;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .badge-open   { background: rgba(34,197,94,.15);   color: var(--green); }
+    .badge-closed { background: rgba(100,116,139,.15); color: var(--muted); }
+    .badge-poly   { background: rgba(168,85,247,.15);  color: var(--purple); }
+    .badge-wapc   { background: rgba(34,197,94,.15);   color: var(--green); }
+    .badge-waprint { background: rgba(245,158,11,.15); color: var(--amber); }
+    .badge-wain   { background: rgba(6,182,212,.15);   color: var(--cyan); }
+    .badge-other  { background: rgba(100,116,139,.15); color: var(--muted); }
+
+    .empty {
+      text-align: center; color: var(--muted);
+      font-size: 12px; padding: 24px 0;
+    }
+
+    /* Footer */
+    .footer {
+      padding: 8px 16px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: auto;
+    }
+    .footer-left { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+    .clear-btn {
+      font-size: 10px; color: var(--muted);
+      background: none; border: none; cursor: pointer;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .clear-btn:hover { color: var(--red); background: rgba(239,68,68,.1); }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <span class="pulse-dot" id="pulseDot"></span>
+    <span class="header-title">CRM Chat Monitor</span>
+    <span class="header-status" id="headerStatus">–</span>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="btnStart">▶ Start</button>
+    <button class="btn danger"  id="btnStop" disabled>■ Stop</button>
+  </div>
+
+  <div class="action-row">
+    <button class="open-crm" id="btnOpenCRM">↗ Open Dynamics 365 CRM</button>
+    <button class="icon-btn" id="btnRefresh" title="Refresh now">↻</button>
+    <button class="icon-btn" id="btnMute" title="Mute/unmute alert sound">🔔</button>
+    <button class="icon-btn" id="btnCopy" title="Copy active chats to clipboard">⎘ Copy</button>
+  </div>
+
+  <div class="stats" style="margin-top:10px">
+    <div class="stat">
+      <span class="stat-value" id="statTotal">0</span>
+      <span class="stat-label">Total</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statToday">0</span>
+      <span class="stat-label">Today</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statSeen">0</span>
+      <span class="stat-label">Seen</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statQueue">0</span>
+      <span class="stat-label">In Queue</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statLive">–</span>
+      <span class="stat-label">Live</span>
+    </div>
+  </div>
+
+  <!-- Queue tabs -->
+  <div class="tabs-row">
+    <button class="tab-btn active" data-tab="all">All <span class="tab-count" id="cnt-all">0</span></button>
+    <button class="tab-btn" data-tab="poly">POLY <span class="tab-count" id="cnt-poly">0</span></button>
+    <button class="tab-btn" data-tab="wapc">WA PC <span class="tab-count" id="cnt-wapc">0</span></button>
+    <button class="tab-btn" data-tab="waprint">WA Print <span class="tab-count" id="cnt-waprint">0</span></button>
+    <button class="tab-btn" data-tab="wain">WA IN <span class="tab-count" id="cnt-wain">0</span></button>
+  </div>
+
+  <div class="section-label">Recent chats</div>
+  <div class="chat-list" id="chatList">
+    <div class="empty">No chats detected yet</div>
+  </div>
+
+  <div class="footer">
+    <span class="footer-left" id="footerLastSeen">Last update: –</span>
+    <button class="clear-btn" id="btnClear">Clear history</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
